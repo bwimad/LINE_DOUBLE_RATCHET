@@ -98,7 +98,6 @@ impl User {
 
         // ENCRYPT(mk, plaintext, AD || header)
         let cipher = Aes256Gcm::new_from_slice(&message_key).expect("32-byte key");
-        // TODO: also use the encoded header as additional_data
         let ciphertext = cipher
             .encrypt(
                 Nonce::from_slice(&nonce),
@@ -157,7 +156,7 @@ impl User {
                 Nonce::from_slice(&message.header.nonce),
                 Payload {
                     msg: &message.ciphertext,
-                    aad: aad_data, // TODO: also use the encoded header as aad_data
+                    aad: aad_data,
                 },
             )
             .unwrap(); // unwrap only for the demo
@@ -205,7 +204,7 @@ impl UserLINEv2 {
 
         // ENCRYPT(mk, plaintext, AD || header)
         let cipher = Aes256Gcm::new_from_slice(&message_key).expect("32-byte key");
-        // TODO: also use the encoded header as additional_data
+
         let ciphertext = cipher
             .encrypt(
                 Nonce::from_slice(&nonce),
@@ -239,7 +238,7 @@ impl UserLINEv2 {
                 Nonce::from_slice(&message.header.nonce),
                 Payload {
                     msg: &message.ciphertext,
-                    aad: aad_data, // TODO: also use the encoded header as aad_data
+                    aad: aad_data,
                 },
             )
             .unwrap(); // unwrap only for the demo
