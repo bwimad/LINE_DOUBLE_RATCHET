@@ -7,6 +7,7 @@ use hkdf::Hkdf;
 use sha2::Sha256;
 use rand::rng;
 use x25519_dalek as x25519;
+use std::mem;
 
 struct User {
     name: &'static str,
@@ -54,8 +55,6 @@ struct MessageLINEv2 {
     ciphertext: Vec<u8>,
 }
 struct MessageHeaderLinev2 {
-    x25519_public_key: x25519::PublicKey,
-    counter: u64,
     nonce: [u8; 12],
     salt: [u8; 128],
 }
@@ -86,6 +85,7 @@ impl User {
         let (new_chain_key_sending, message_key) = kdf_chain_key(&self.chain_key_sending);
         self.chain_key_sending = new_chain_key_sending;
 
+
         // 96-bit random nonce (unique per message key)
         let nonce: [u8; 12] = rand::random();
 
@@ -108,9 +108,12 @@ impl User {
             )
             .unwrap();
 
-        println!("> {} is sending [{}]: {message}", self.name, self.sending_counter);
-
+        //println!("> {} is sending [{}]: {message}", self.name, self.sending_counter);
+        println!("Size of header: {} bytes", mem::size_of_val(&header));
         let message = Message { header, ciphertext };
+
+
+        println!("Serialized length: {}", self.sending_x25519_public_key.to_bytes().len());
 
         self.sending_counter += 1;
 
@@ -187,7 +190,7 @@ impl UserLINEv2 {
 
         let (message_key) = kdf_key(&self.root_key, &salt);
         self.root_key = message_key;
-        println!("{:?}", self.root_key);
+        //println!("{:?}", self.root_key);
 
 
 
@@ -196,8 +199,6 @@ impl UserLINEv2 {
 
         // header = HEADER(state.DHs, state.PN, state.Ns)
         let header = MessageHeaderLinev2 {
-            x25519_public_key: self.sending_x25519_public_key,
-            counter: self.sending_counter,
             nonce,
             salt,
         };
@@ -215,10 +216,12 @@ impl UserLINEv2 {
             )
             .unwrap();
 
-        println!("> {} is sending [{}]: {message}", self.name, self.sending_counter);
+        //println!("> {} is sending [{}]: {message}", self.name, self.sending_counter);
 
         let message = MessageLINEv2 { header, ciphertext };
 
+        println!("Size of message Line: {} bytes", mem::size_of_val(&message));
+        println!("Serialized length pk: {}", self.sending_x25519_public_key.to_bytes().len());
         self.sending_counter += 1;
 
         return message;
@@ -229,7 +232,7 @@ impl UserLINEv2 {
         // state.CKr, mk = KDF_CK(state.CKr)
         let (message_key) = kdf_key(&self.root_key, &message.header.salt);
         self.root_key = message_key;
-        println!("{:?}", self.root_key);
+        //println!("{:?}", self.root_key);
 
         //  DECRYPT(mk, ciphertext, CONCAT(AD, header))
         let cipher = Aes256Gcm::new_from_slice(&message_key).expect("32-byte key");
@@ -299,11 +302,14 @@ fn init_alice(alice: &mut User, shared_key: [u8; 32], bob_x25519_public_key: x25
             .sending_x25519_secret_key
             .diffie_hellman(&alice.receiving_x25519_public_key.unwrap()),
     );
+    //println!("{:?}", alice.root_key);
+    //println!("{:?}", alice.chain_key_sending);
 }
 
 fn init_bob(bob: &mut User, shared_key: [u8; 32]) {
     // state.RK = SK
     bob.root_key = shared_key;
+    println!("{:?}", bob.root_key);
 }
 
 fn init_charlie(charlie: &mut UserLINEv2,  salt: &[u8], dave_x25519_public_key: x25519::PublicKey) {
@@ -360,7 +366,6 @@ fn main() {
 
     ///////////////////////////////////////////////////////////////////////////////////
 
-    let shared_key_linev2 = [0u8; 32]; // The shared key
     let aad_data_linev2 = b"charlie_identity_public_key || dave_identity_public_key";
 
     let mut charlie = UserLINEv2::new("Charlie");
