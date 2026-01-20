@@ -56,7 +56,7 @@ struct MessageLINEv2 {
 }
 struct MessageHeaderLinev2 {
     nonce: [u8; 12],
-    salt: [u8; 128],
+    salt: [u8; 16],
 }
 impl User {
     fn new(name: &'static str) -> User {
@@ -186,7 +186,7 @@ impl UserLINEv2 {
         };
     }
     fn send_LINEv2_message(&mut self,message: &str, aad_data: &[u8]) -> MessageLINEv2 {
-        let salt: [u8; 128] = rand::random();
+        let salt: [u8; 16] = rand::random();
 
         let (message_key) = kdf_key(&self.root_key, &salt);
         self.root_key = message_key;
@@ -319,6 +319,9 @@ fn init_charlie(charlie: &mut UserLINEv2,  salt: &[u8], dave_x25519_public_key: 
     let shared_key = charlie.sending_x25519_secret_key.diffie_hellman(&charlie.receiving_x25519_public_key.unwrap());
     let shared_bytes: [u8; 32] = shared_key.to_bytes();
 
+    println!("Charlie's shared key:");
+    println!("{:?}", shared_bytes);
+
     // state.RK, state.CKs = KDF_RK(SK, DH(state.DHs, state.DHr))
     charlie.root_key = kdf_key(
         &salt, &shared_bytes,
@@ -333,6 +336,9 @@ fn init_dave(dave: &mut UserLINEv2,  salt: &[u8], charlie_x25519_public_key: x25
         .sending_x25519_secret_key
         .diffie_hellman(&dave.receiving_x25519_public_key.unwrap());
     let dh_bytes = dh_shared.to_bytes();
+
+    println!("Dave's shared key:");
+    println!("{:?}", dh_bytes);
 
     // Derive root key
     dave.root_key = kdf_key(salt, &dh_bytes);
